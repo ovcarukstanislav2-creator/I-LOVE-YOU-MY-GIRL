@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Для Мили</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #2c1a4d 0%, #0d0b17 68%);
+      color: #f4f1ff;
+      font-family: Arial, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      overflow-x: hidden;
+    }
+    body.sunset {
+      background: radial-gradient(circle at top, #52203b 0%, #140d1b 70%);
+    }
+    #fx-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 999;
+    }
+    .panel {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      max-width: 600px;
+      background: rgba(24, 20, 40, 0.96);
+      border: 1px solid rgba(255, 138, 190, 0.42);
+      border-radius: 22px;
+      padding: 28px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+    }
+    .top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      letter-spacing: 0.7px;
+      color: #b7aed8;
+      margin-bottom: 12px;
+    }
+    .theme-pill {
+      border: 1px solid rgba(255, 158, 196, 0.55);
+      background: #151224;
+      color: #ffd6e6;
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .meter-wrap {
+      height: 8px;
+      background: #120f1e;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 20px;
+    }
+    .meter {
+      height: 100%;
+      width: 20%;
+      background: linear-gradient(90deg, #ff7aa8, #ffd166, #9b8cff);
+      transition: width 0.35s ease;
+    }
+    h1 {
+      font-size: 24px;
+      color: #ff9ec4;
+      margin-bottom: 12px;
+    }
+    p {
+      line-height: 1.68;
+      font-size: 15px;
+      color: #eae6fa;
+      margin-bottom: 16px;
+    }
+    .dial-box {
+      background: #120f1e;
+      border: 1px solid #3c345c;
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .freq {
+      font-size: 28px;
+      font-weight: bold;
+      color: #ff9ec4;
+      text-align: center;
+      margin-bottom: 12px;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: #ff7aa8;
+      cursor: pointer;
+    }
+    .catch-arena {
+      position: relative;
+      height: 155px;
+      background: #120f1e;
+      border: 1px solid #3c345c;
+      border-radius: 16px;
+      margin-bottom: 14px;
+      overflow: hidden;
+    }
+    .heart-target {
+      position: absolute;
+      border: none;
+      background: transparent;
+      font-size: 34px;
+      cursor: pointer;
+      transition: transform 0.12s;
+    }
+    .heart-target:hover { transform: scale(1.22); }
+    .boost-card {
+      background: linear-gradient(135deg, #2b1d45, #181a36);
+      border: 1px solid rgba(255, 158, 196, 0.45);
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 16px;
+      min-height: 92px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-size: 17px;
+      line-height: 1.55;
+      color: #ffe3ef;
+    }
+    .row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    button.btn {
+      border: none;
+      border-radius: 12px;
+      padding: 12px 18px;
+      font-size: 15px;
+      font-weight: bold;
+      cursor: pointer;
+      background: linear-gradient(135deg, #ff7aa8, #ff5d8f);
+      color: #160f1d;
+    }
+    button.btn.burst {
+      background: linear-gradient(135deg, #ffd166, #ff7aa8);
+    }
+    button.btn.ghost {
+      background: #2c2644;
+      color: #f4f1ff;
+    }
+    .status {
+      min-height: 22px;
+      margin-top: 12px;
+      font-size: 14px;
+      color: #ffc6da;
+    }
+    .ticket {
+      background: linear-gradient(135deg, #271b3d, #181a36);
+      border: 1px dashed #ff9ec4;
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 16px;
+      line-he
+ight: 1.72;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="fx-canvas"></canvas>
+  <div class="panel" id="panel"></div>
+
+  <script>
+    (function () {
+      var panel = document.getElementById("panel");
+      var stage = 0;
+      var caughtHearts = 0;
+      var boostIndex = 0;
+
+      var boosts = [
+        "Официальное заявление: даже когда созвон переносится, ты всё равно самый приятный человек в моём дне.",
+        "Бонус-уровень: завтра вечером я буду на связи без спешки и переносов — с меня хорошее настроение.",
+        "Мини-факт: твои голосовые и смех лечат любой уставший вечер лучше любого плейлиста.",
+        "Анти-обида активирована: один клик по сердечкам — и я уже в долгу за завтрашний долгий разговор."
+      ];
+
+      // --- ДОЖДЬ ИЗ СЕРДЕЧЕК И ИСКР ---
+      var canvas = document.getElementById("fx-canvas");
+      var ctx = canvas.getContext("2d");
+      var particles = [];
+
+      function resizeFx() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+      }
+      window.addEventListener("resize", resizeFx);
+      resizeFx();
+
+      function spawnHearts(count) {
+        var glyphs = ["♥", "♡", "✦", "★"];
+        var colors = ["#ff7aa8", "#ff4d8d", "#ffd166", "#c792ea", "#ffadc6"];
+        for (var i = 0; i < count; i++) {
+          particles.push({
+            x: Math.random() * canvas.width,
+            y: -20 - Math.random() * 140,
+            vx: (Math.random() - 0.5) * 2.8,
+            vy: 2.3 + Math.random() * 4.2,
+            size: 16 + Math.random() * 22,
+            rot: (Math.random() - 0.5) * 0.8,
+            vrot: (Math.random() - 0.5) * 0.08,
+            glyph: glyphs[i % glyphs.length],
+            color: colors[i % colors.length],
+            life: 1
+          });
+        }
+      }
+
+      function tickFx() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        for (var i = particles.length - 1; i >= 0; i--) {
+          var p = particles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.rot += p.vrot;
+          if (p.y > canvas.height + 40) p.life -= 0.08;
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, p.life);
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.color;
+          ctx.font = p.size + "px Arial";
+          ctx.fillText(p.glyph, 0, 0);
+          ctx.restore();
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+        requestAnimationFrame(tickFx);
+      }
+      tickFx();
+
+      function setMeter(pct) {
+        var el = document.getElementById("meter");
+        if (el) el.style.width = pct + "%";
+      }
+
+      function topBar(label, right) {
+        return '<div class="top">' +
+          '<span>' + label + ' · ' + right + '</span>' +
+          '<button type="button" class="theme-pill" id="theme-btn">Неон / Закат</button>' +
+        '</div>';
+      }
+
+      function bindTheme() {
+        var b = document.getElementById("theme-btn");
+        if (!b) return;
+        b.addEventListener("click", function () {
+          document.body.classList.toggle("sunset");
+          spawnHearts(20);
+        });
+      }
+
+      function render() {
+        if (stage === 0) {
+          panel.innerHTML =
+            topBar("ЭТАП 01 / 05", "ЗАВТРА ВЕЧЕРОМ") +
+            '<div class="meter-wrap"><div class="meter" id="meter"></div></div>' +
+            '<h1>Миля, прости, что так вышло</h1>' +
+            '<p>Мне правда очень хотелось услышать тебя сегодня, но всё сложилось так, что созвониться мы сможем только <b>завтра вечером</b>. Не хочу, чтобы у тебя оставался осадок — ты для меня слишком важна. Давай просто перезагрузим вечер?</p>' +
+            '<div class="row">' +
+              '<button type="button" class="btn" id="go-1">Запустить анти-обиду</button>' +
+              '<button type="button" class="btn ghost" id="peek-hearts">Салют сердечек 💖</button>' +
+            '</div>';
+          setMeter(20);
+          bindTheme();
+          document.getElementById("go-1").addEventListener("click", function () { stage = 1; render(); });
+          document.getElementById("peek-hearts")
+.addEventListener("click", function () { spawnHearts(45); });
+        } else if (stage === 1) {
+          panel.innerHTML =
+            topBar("ЭТАП 02 / 05", "РАДИО") +
+            '<div class="meter-wrap"><div class="meter" id="meter"></div></div>' +
+            '<h1>Поймай нашу волну</h1>' +
+            '<p>Подкрути частоту ближе к <b>101.3 FM</b> — там спрятан следующий этап.</p>' +
+            '<div class="dial-box">' +
+              '<div class="freq" id="freq-val">88.0 FM</div>' +
+              '<input type="range" id="dial" min="880" max="1080" value="880">' +
+            '</div>' +
+            '<div class="row">' +
+              '<button type="button" class="btn" id="lock-freq">Поймать</button>' +
+              '<button type="button" class="btn ghost" id="back-0">Назад</button>' +
+            '</div>' +
+            '<div class="status" id="st"></div>';
+          setMeter(40);
+          bindTheme();
+
+          var dial = document.getElementById("dial");
+          var freqVal = document.getElementById("freq-val");
+          dial.addEventListener("input", function () {
+            freqVal.textContent = (Number(dial.value) / 10).toFixed(1) + " FM";
+          });
+          document.getElementById("lock-freq").addEventListener("click", function () {
+            var val = Number(dial.value);
+            if (Math.abs(val - 1013) <= 18) {
+              caughtHearts = 0;
+              spawnHearts(25);
+              stage = 2;
+              render();
+            } else {
+              document.getElementById("st").textContent =
+                val < 1013 ? "Чуть выше — ещё немного шума." : "Чуть ниже — проскочили волну.";
+            }
+          });
+          document.getElementById("back-0").addEventListener("click", function () { stage = 0; render(); });
+        } else if (stage === 2) {
+          panel.innerHTML =
+            topBar("ЭТАП 03 / 05", "ПОЙМАНО: " + caughtHearts + " / 3") +
+            '<div class="meter-wrap"><div class="meter" id="meter"></div></div>' +
+            '<h1>Поймай 3 сердечка</h1>' +
+            '<p>Кликни по сердечку в окошке 3 раза — посмотрим, как быстро уйдёт обида.</p>' +
+            '<div class="catch-arena" id="arena">' +
+              '<button type="button" class="heart-target" id="target">💖</button>' +
+            '</div>' +
+            '<div class="row">' +
+              '<button type="button" class="btn ghost" id="skip-catch">Пропустить</button>' +
+            '</div>';
+          setMeter(60);
+          bindTheme();
+
+          var arena = document.getElementById("arena");
+          var target = document.getElementById("target");
+          var maxX = Math.max(20, arena.clientWidth - 60);
+          var maxY = Math.max(20, arena.clientHeight - 55);
+          target.style.left = Math.floor(Math.random() * maxX) + "px";
+          target.style.top = Math.floor(Math.random() * maxY) + "px";
+
+          target.addEventListener("click", function () {
+            caughtHearts++;
+            spawnHearts(18);
+            if (caughtHearts >= 3) {
+              stage = 3;
+              render();
+            } else {
+              render();
+            }
+          });
+          document.getElementById("skip-catch").addEventListener("click", function () {
+            stage = 3;
+            render();
+          });
+        } else if (stage === 3) {
+          panel.innerHTML =
+            topBar("ЭТАП 04 / 05", "БУСТ НАСТРОЕНИЯ") +
+            '<div class="meter-wrap"><div class="meter" id="meter"></div></div>' +
+            '<h1>Генератор хорошего настроения</h1>' +
+            '<p>Жми «Ещё карточку», пока не улыбнёшься, а потом открывай финал.</p>' +
+            '<div class="boost-card" id="boost-card">' + boosts[boostIndex % boosts.length] + '</div>' +
+            '<div class="row">' +
+              '<button type="button" class="btn ghost" id="next-boost">Ещё карточку ✨</button>' +
+              '<button type="button" class="btn" id="go-4">К финалу</button>' +
+            '</div>';
+          setMeter(82);
+          bindTheme();
+
+          document.getElementById("next-boost").addEventListener("click", function () {
+            boostIndex++;
+            spawnHearts(20);
+            render();
+          });
+          document.getElementById("go-4").addEventListener("click", function () {
+            stage = 4;
+            render();
+            spawnHearts(65);
+          });
+        } else {
+          var msg = "Ладно, прощаю 🙂 Созвонимся завтра вечером, как освобожусь!";
+          panel.innerHTML =
+            topBar("ЭТАП 05 / 05", "ФИНАЛ") +
+            '<div class="meter-wrap"><div class="meter" id="meter"></div></div>' +
+            '<h1>Жду завтрашнего вечера</h1>' +
+            '<div class="ticket">' +
+              '<b>Для:</b> Миля<br>' +
+              '<b>Встреча:</b> завтра вечером<br>' +
+              '<b>Обещание:</b> ещё раз прости за перенос — завтра весь вечер мой и твой.' +
+            '</div>' +
+            '<div class="row">' +
+              '<button type="button" class="btn burst" id="rain-btn">Посыпать сердечки 💖</button>' +
+              '<button type="button" class="btn" id="copy-msg">Скопировать ответ тебе</button>' +
+              '<button type="button" class="btn ghost" id="reset">Сначала</button>' +
+            '</div>' +
+            '<div class="status" id="st"></div>';
+          setMeter(100);
+          bindTheme();
+
+          document.getElementById("rain-btn").addEventListener("click", function () {
+            spawnHearts(110);
+            document.getElementById("st").textContent = "Сердечки посыпались!";
+          });
+          document.getElementById("copy-msg").addEventListener("click", function () {
+            spawnHearts(35);
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(msg).then(function () {
+                document.getElementById("st").textContent = "Скопировано: " + msg;
+              });
+            } else {
+              document.getElementById("st").textContent = msg;
+            }
+          });
+          document.getElementById("reset").addEventListener("click", function () {
+            stage = 0;
+            boostIndex = 0;
+            render();
+          });
+        }
+      }
+
+      render();
+    })();
+  </script>
+</body>
+</html>
